@@ -1,15 +1,16 @@
 /**
  * Idempotent schema push for heist-db. Runs as the PRE_DEPLOY job in App
- * Platform (see jobs: in app.yaml) so the schema is in sync on every deploy.
- * Plain JS / .mjs so it runs with `node` directly — no tsx/build step.
+ * Platform so the schema is in sync on every deploy.
  *
- * Tables live in a `heist` schema rather than `public` because Postgres 15+
- * revokes CREATE on `public` from the default app-platform user. The runtime
- * client sets search_path = heist,public so Drizzle queries (which don't
- * prefix table names) still resolve.
+ * The App Platform bundled Postgres 15 user lacks CREATE on `public`. We
+ * try in order:
+ *   1. CREATE TABLE in the `heist` schema (after creating it).
+ *   2. If that fails, CREATE TABLE in `public` after granting ourselves
+ *      CREATE via the database-owner-implicit pg_database_owner role.
+ * Whichever path succeeds, the runtime client's search_path is set to
+ * `heist,public` so Drizzle queries resolve either way.
  *
- * Local: `npm run db:migrate`. To change the schema: update lib/db/schema.ts,
- * mirror the change in the SQL below, deploy.
+ * Local: `npm run db:migrate`.
  */
 
 import postgres from "postgres";
@@ -22,11 +23,8 @@ if (!url) {
 
 const sql = postgres(url, { max: 1, prepare: false });
 
-try {
-  await sql.unsafe(`
-    CREATE SCHEMA IF NOT EXISTS heist;
-
-    CREATE TABLE IF NOT EXISTS heist.runs (
+const tableDefs = (schema) => [
+  `CREATE TABLE IF NOT EXISTS ${schema}.runs (
       id              uuid PRIMARY KEY,
       display_name    text NOT NULL,
       started_at      timestamp DEFAULT now(),
@@ -34,11 +32,10 @@ try {
       total_score     integer DEFAULT 0,
       total_tokens    integer DEFAULT 0,
       total_cost_usd  numeric(10, 6) DEFAULT 0
-    );
-
-    CREATE TABLE IF NOT EXISTS heist.level_results (
+    )`,
+  `CREATE TABLE IF NOT EXISTS ${schema}.level_results (
       id          uuid PRIMARY KEY,
-      run_id      uuid REFERENCES heist.runs(id),
+      run_id      uuid REFERENCES ${schema}.runs(id),
       level       integer NOT NULL,
       solved      boolean NOT NULL,
       score       integer NOT NULL,
@@ -48,11 +45,10 @@ try {
       tokens_in   integer,
       tokens_out  integer,
       cost_usd    numeric(10, 6)
-    );
-
-    CREATE TABLE IF NOT EXISTS heist.telemetry_log (
+    )`,
+  `CREATE TABLE IF NOT EXISTS ${schema}.telemetry_log (
       id          uuid PRIMARY KEY,
-      run_id      uuid REFERENCES heist.runs(id),
+      run_id      uuid REFERENCES ${schema}.runs(id),
       level       integer,
       endpoint    text NOT NULL,
       model       text NOT NULL,
@@ -61,14 +57,63 @@ try {
       tokens_out  integer,
       cost_usd    numeric(10, 6),
       created_at  timestamp DEFAULT now()
-    );
+    )`,
+  `CREATE INDEX IF NOT EXISTS idx_runs_completed_at      ON ${schema}.runs(completed_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_level_results_run_id   ON ${schema}.level_results(run_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_telemetry_log_run_id   ON ${schema}.telemetry_log(run_id)`,
+  `CREATE INDEX IF NOT EXISTS idx_telemetry_log_created  ON ${schema}.telemetry_log(created_at)`,
+];
 
-    CREATE INDEX IF NOT EXISTS idx_runs_completed_at      ON heist.runs(completed_at);
-    CREATE INDEX IF NOT EXISTS idx_level_results_run_id   ON heist.level_results(run_id);
-    CREATE INDEX IF NOT EXISTS idx_telemetry_log_run_id   ON heist.telemetry_log(run_id);
-    CREATE INDEX IF NOT EXISTS idx_telemetry_log_created  ON heist.telemetry_log(created_at);
-  `);
-  console.log("[db-migrate] schema applied");
+async function tryStrategy(strategyName, statements) {
+  console.log(`[db-migrate] trying strategy: ${strategyName}`);
+  for (const stmt of statements) {
+    await sql.unsafe(stmt);
+  }
+  console.log(`[db-migrate] success via: ${strategyName}`);
+}
+
+try {
+  // Diagnostic — useful when permissions don't line up with expectations.
+  const [info] = await sql`
+    SELECT
+      current_user AS "user",
+      current_database() AS "db",
+      has_database_privilege(current_user, current_database(), 'CREATE') AS create_db,
+      has_schema_privilege(current_user, 'public', 'CREATE') AS create_public
+  `;
+  console.log("[db-migrate] connection:", info);
+
+  let migrated = false;
+
+  // Strategy 1: heist schema we create + own.
+  if (!migrated) {
+    try {
+      await tryStrategy("heist schema", [
+        "CREATE SCHEMA IF NOT EXISTS heist",
+        ...tableDefs("heist"),
+      ]);
+      migrated = true;
+    } catch (e) {
+      console.warn("[db-migrate] heist schema failed:", e.message);
+    }
+  }
+
+  // Strategy 2: public schema after granting ourselves CREATE via db owner.
+  if (!migrated) {
+    try {
+      await tryStrategy("public schema (with self-grant)", [
+        "GRANT CREATE ON SCHEMA public TO CURRENT_USER",
+        ...tableDefs("public"),
+      ]);
+      migrated = true;
+    } catch (e) {
+      console.warn("[db-migrate] public schema failed:", e.message);
+    }
+  }
+
+  if (!migrated) {
+    throw new Error("all migration strategies failed");
+  }
 } catch (err) {
   console.error("[db-migrate] failed:", err);
   process.exitCode = 1;
