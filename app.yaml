@@ -1,9 +1,11 @@
 name: inference-heist
 region: nyc
 
-# App-level envs (DO_INFERENCE_KEY, DEFAULT_ROUTER, etc.) are set via the
-# control panel or `doctl apps update` after creation — see README.
-# DATABASE_URL is wired to the bundled heist-db via binding syntax below.
+# App-level envs (DO_INFERENCE_KEY, DEFAULT_ROUTER, SITE_PASSWORD, etc.) are
+# set via the control panel or `doctl apps update` after creation — see
+# README. DATABASE_URL is wired to the bundled heist-db via binding syntax
+# below. SITE_PASSWORD gates the whole site behind /unlock; leave it unset
+# in non-production environments to disable the gate.
 
 services:
   - name: web

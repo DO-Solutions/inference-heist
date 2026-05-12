@@ -17,6 +17,9 @@ spec:
     - key: ADMIN_PASS
       scope: RUN_AND_BUILD_TIME
       type: SECRET
+    - key: SITE_PASSWORD
+      scope: RUN_AND_BUILD_TIME
+      type: SECRET
   services:
     - name: web
       git:

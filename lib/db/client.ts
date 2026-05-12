@@ -27,7 +27,15 @@ export function db(): DB | null {
     return null;
   }
   try {
-    const client = postgres(url, { max: 5, prepare: false });
+    // Tables live in the `heist` schema (see scripts/db-migrate.mjs) because
+    // Postgres 15+ revokes CREATE on public from the default app-platform
+    // user. Putting heist first in search_path lets Drizzle queries (which
+    // emit unqualified table names) resolve correctly.
+    const client = postgres(url, {
+      max: 5,
+      prepare: false,
+      connection: { search_path: "heist,public" },
+    });
     _db = drizzle(client, { schema });
     return _db;
   } catch (e) {
