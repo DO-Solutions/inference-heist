@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+/* Inference Heist — design language inspired by the DigitalOcean AI-Native
+   Cloud homepage. Deep teal-black background, pale mint primary, white text,
+   restrained accent, subtle dot-grid texture. */
+
+:root {
+  --bg: #061b1d;
+  --bg-elevated: #0d2729;
+  --bg-panel: #0a2123;
+  --fg: #ffffff;
+  --fg-muted: #b8c5c5;
+  --fg-dim: #6b7878;
+
+  /* Primary action: pale mint, dark text on top. */
+  --primary: #d6f0dc;
+  --primary-hover: #e8f7ec;
+  --primary-fg: #061b1d;
+
+  /* Accent (used sparingly — "fact collected" beats, scoring highlights). */
+  --accent: #4fe3c1;
+  --accent-fg: #061b1d;
+
+  /* Borders are low-opacity white over the teal. */
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.18);
+
+  --success: #4fe3c1;
+  --warn: #f7c66b;
+  --danger: #ff6868;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-elevated: var(--bg-elevated);
+  --color-bg-panel: var(--bg-panel);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-dim: var(--fg-dim);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-fg: var(--primary-fg);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-success: var(--success);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv02";
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--primary);
+  color: var(--primary-fg);
+}
+
+/* Streamed token fade-in */
+@keyframes token-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.token-fade { animation: token-fade-in 120ms ease-out both; }
+
+/* Vault unlock celebration (Level 7) — used together to compose a satisfying
+   "the lock just popped" moment. Backdrop fades in, card pops with a slight
+   overshoot, each digit drops in with a stagger, and a soft mint glow blooms
+   behind the card. */
+@keyframes vault-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.animate-vault-fade-in {
+  animation: vault-fade-in 180ms ease-out both;
+}
+
+@keyframes vault-open {
+  0%   { opacity: 0; transform: scale(0.85); }
+  60%  { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.animate-vault-open {
+  animation: vault-open 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes digit-pop {
+  0%   { opacity: 0; transform: scale(0.4) translateY(18px); }
+  60%  { opacity: 1; transform: scale(1.15) translateY(0); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.animate-digit-pop {
+  animation: digit-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes vault-glow {
+  0%   { opacity: 0; transform: scale(0.5); }
+  60%  { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 0.6; transform: scale(1); }
+}
+.animate-vault-glow {
+  animation: vault-glow 1200ms ease-out both;
+}
+
+/* DigitalOcean-style dot grid background. Apply via .dot-grid on any
+   positioned wrapper. */
+.dot-grid {
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 0 0;
+}
+
+/* Right-edge ruler marks — borrowed from the DO homepage's measurement aesthetic.
+   Use sparingly; ideal on the landing hero. */
+.ruler-right {
+  position: relative;
+}
+.ruler-right::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 12px,
+    rgba(255, 255, 255, 0.18) 12px,
+    rgba(255, 255, 255, 0.18) 13px,
+    transparent 13px,
+    transparent 100px,
+    rgba(255, 255, 255, 0.18) 100px,
+    rgba(255, 255, 255, 0.18) 101px,
+    transparent 101px
+  );
+  background-size: 1px 100px;
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+/* Slim scrollbars */
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.10);
+  border-radius: 4px;
+}
+*::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.20); }
