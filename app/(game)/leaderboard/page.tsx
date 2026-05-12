@@ -1,6 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { db, schema } from "@/lib/db/client";
+import { desc, eq } from "drizzle-orm";
 
 type Entry = {
   runId: string;
@@ -11,13 +13,51 @@ type Entry = {
   completedAtMs: number | null;
 };
 
-async function fetchLeaderboard(): Promise<{ entries: Entry[]; persisted: boolean }> {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+async function fetchLeaderboard(): Promise<{
+  entries: Entry[];
+  persisted: boolean;
+}> {
+  // Server Component → call the DB directly; no HTTP roundtrip (which would
+  // get blocked by the password-gate middleware anyway, and round-tripping
+  // your own API from a Server Component is wasteful regardless).
+  const conn = db();
+  if (!conn) return { entries: [], persisted: false };
   try {
-    const res = await fetch(`${base}/api/leaderboard`, { cache: "no-store" });
-    if (!res.ok) throw new Error(String(res.status));
-    return (await res.json()) as { entries: Entry[]; persisted: boolean };
-  } catch {
+    const runs = await conn
+      .select()
+      .from(schema.runs)
+      .orderBy(desc(schema.runs.total_score))
+      .limit(50);
+
+    const entries = await Promise.all(
+      runs.map(async (r) => {
+        const lvs = await conn
+          .select({ model_used: schema.level_results.model_used })
+          .from(schema.level_results)
+          .where(eq(schema.level_results.run_id, r.id));
+        const modelsUsed = Array.from(
+          new Set(
+            lvs.map((l) => l.model_used).filter((m): m is string => !!m)
+          )
+        );
+        return {
+          runId: r.id,
+          displayName: r.display_name,
+          totalScore: r.total_score ?? 0,
+          totalCostUsd: Number(r.total_cost_usd ?? 0),
+          modelsUsed,
+          completedAtMs: r.completed_at
+            ? new Date(r.completed_at).getTime()
+            : null,
+        };
+      })
+    );
+    return { entries, persisted: true };
+  } catch (err) {
+    // Most common cause: tables don't exist because the migration couldn't
+    // run (App Platform's bundled dev DB binding ships a least-privilege
+    // user). Treat as not-yet-configured rather than a 500.
+    console.warn("[leaderboard] query failed:", err);
     return { entries: [], persisted: false };
   }
 }
@@ -55,8 +95,10 @@ export default async function LeaderboardPage() {
 
         {!persisted && (
           <div className="text-sm text-warn border border-warn/40 rounded-2xl px-4 py-3 mb-8 max-w-prose">
-            Database not configured — leaderboard is empty. Set DATABASE_URL in
-            .env.local and run <code className="font-mono text-xs">npx drizzle-kit push</code> to enable persistence.
+            Persistence isn&rsquo;t configured. Attach a Managed Postgres
+            cluster (or create the tables manually via the DO control panel
+            database console) — see the README&rsquo;s &ldquo;Going live&rdquo;
+            section.
           </div>
         )}
 
