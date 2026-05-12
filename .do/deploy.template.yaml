@@ -1,0 +1,41 @@
+spec:
+  name: inference-heist
+  region: nyc
+  services:
+    - name: web
+      git:
+        repo_clone_url: https://github.com/DO-Solutions/inference-heist.git
+        branch: main
+      build_command: npm install && npm run build
+      run_command: npm run start
+      http_port: 3000
+      instance_size_slug: basic-xs
+      instance_count: 1
+      envs:
+        - key: DO_INFERENCE_KEY
+          scope: RUN_TIME
+          type: SECRET
+        - key: DO_INFERENCE_BASE_URL
+          value: https://inference.do-ai.run/v1
+          scope: RUN_AND_BUILD_TIME
+        - key: DATABASE_URL
+          scope: RUN_TIME
+          type: SECRET
+        - key: DO_KB_ID
+          scope: RUN_TIME
+          type: SECRET
+        - key: DEFAULT_ROUTER
+          scope: RUN_TIME
+        - key: ADMIN_USER
+          scope: RUN_TIME
+          type: SECRET
+        - key: ADMIN_PASS
+          scope: RUN_TIME
+          type: SECRET
+        - key: NEXT_PUBLIC_APP_URL
+          scope: RUN_AND_BUILD_TIME
+          value: ${APP_URL}
+  databases:
+    - name: heist-db
+      engine: PG
+      production: false
