@@ -35,6 +35,20 @@ spec:
         - key: NEXT_PUBLIC_APP_URL
           scope: RUN_AND_BUILD_TIME
           value: ${APP_URL}
+  jobs:
+    - name: db-migrate
+      kind: PRE_DEPLOY
+      git:
+        repo_clone_url: https://github.com/DO-Solutions/inference-heist.git
+        branch: main
+      build_command: npm install --production
+      run_command: npm run db:migrate
+      instance_size_slug: basic-xs
+      instance_count: 1
+      envs:
+        - key: DATABASE_URL
+          scope: RUN_TIME
+          type: SECRET
   databases:
     - name: heist-db
       engine: PG

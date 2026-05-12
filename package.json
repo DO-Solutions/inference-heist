@@ -9,7 +9,8 @@
     "lint": "eslint",
     "smoke": "tsx scripts/smoke-inference.ts",
     "seed-kb": "tsx scripts/seed-kb.ts",
-    "seed-level2": "tsx scripts/seed-level2-photos.ts"
+    "seed-level2": "tsx scripts/seed-level2-photos.ts",
+    "db:migrate": "node scripts/db-migrate.mjs"
   },
   "dependencies": {
     "@radix-ui/react-dialog": "^1.1.15",

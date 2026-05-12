@@ -40,6 +40,21 @@ services:
         # Replace at deploy time with the actual ondigitalocean.app URL.
         value: https://inference-heist.ondigitalocean.app
 
+jobs:
+  - name: db-migrate
+    kind: PRE_DEPLOY
+    github:
+      repo: DO-Solutions/inference-heist
+      branch: main
+    build_command: npm install --production
+    run_command: npm run db:migrate
+    instance_size_slug: basic-xs
+    instance_count: 1
+    envs:
+      - key: DATABASE_URL
+        scope: RUN_TIME
+        type: SECRET
+
 databases:
   - name: heist-db
     engine: PG
