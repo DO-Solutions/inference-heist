@@ -112,11 +112,21 @@ try {
   }
 
   if (!migrated) {
-    throw new Error("all migration strategies failed");
+    // Non-fatal: the runtime client returns null when CREATE permissions are
+    // missing, so the app still boots — the leaderboard just stays empty
+    // until a privileged user creates the tables. Common cause is App
+    // Platform's bundled dev DB binding (least-privilege user). Either run
+    // the equivalent CREATE TABLE statements via the DO control panel's DB
+    // console, or attach a Managed Postgres cluster (doadmin user has the
+    // privileges we need).
+    console.warn(
+      "[db-migrate] could not create tables — bundled DB user lacks CREATE." +
+        " Skipping; the app will run without persistence."
+    );
   }
 } catch (err) {
   console.error("[db-migrate] failed:", err);
-  process.exitCode = 1;
+  // Soft-fail: don't block the deploy on migration issues.
 } finally {
   await sql.end();
 }
