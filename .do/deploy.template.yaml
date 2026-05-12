@@ -1,6 +1,22 @@
 spec:
   name: inference-heist
   region: nyc
+  envs:
+    # App-level secrets the deploying user is prompted to fill in.
+    - key: DO_INFERENCE_KEY
+      scope: RUN_AND_BUILD_TIME
+      type: SECRET
+    - key: DO_KB_ID
+      scope: RUN_AND_BUILD_TIME
+      type: SECRET
+    - key: DEFAULT_ROUTER
+      scope: RUN_AND_BUILD_TIME
+    - key: ADMIN_USER
+      scope: RUN_AND_BUILD_TIME
+      type: SECRET
+    - key: ADMIN_PASS
+      scope: RUN_AND_BUILD_TIME
+      type: SECRET
   services:
     - name: web
       git:
@@ -12,26 +28,12 @@ spec:
       instance_size_slug: basic-xs
       instance_count: 1
       envs:
-        - key: DO_INFERENCE_KEY
-          scope: RUN_TIME
-          type: SECRET
         - key: DO_INFERENCE_BASE_URL
           value: https://inference.do-ai.run/v1
           scope: RUN_AND_BUILD_TIME
         - key: DATABASE_URL
           scope: RUN_TIME
-          type: SECRET
-        - key: DO_KB_ID
-          scope: RUN_TIME
-          type: SECRET
-        - key: DEFAULT_ROUTER
-          scope: RUN_TIME
-        - key: ADMIN_USER
-          scope: RUN_TIME
-          type: SECRET
-        - key: ADMIN_PASS
-          scope: RUN_TIME
-          type: SECRET
+          value: ${heist-db.DATABASE_URL}
         - key: NEXT_PUBLIC_APP_URL
           scope: RUN_AND_BUILD_TIME
           value: ${APP_URL}
@@ -48,7 +50,7 @@ spec:
       envs:
         - key: DATABASE_URL
           scope: RUN_TIME
-          type: SECRET
+          value: ${heist-db.DATABASE_URL}
   databases:
     - name: heist-db
       engine: PG

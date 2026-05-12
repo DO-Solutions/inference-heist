@@ -15,7 +15,7 @@ if (!url) {
   process.exit(1);
 }
 
-const sql = postgres(url, { max: 1, ssl: "require" });
+const sql = postgres(url, { max: 1, prepare: false });
 
 try {
   await sql.unsafe(`
